@@ -1,11 +1,5 @@
-import PlaceholderPage from "../../components/placeholder-page";
+import LoginForm from "../../components/auth/login-form";
 
 export default function LoginPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Masuk"
-      title="Selamat datang di RumaMap"
-      description="Fitur akun belum tersedia pada demo frontend ini."
-    />
-  );
+  return <LoginForm />;
 }

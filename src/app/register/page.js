@@ -1,11 +1,5 @@
-import PlaceholderPage from "../../components/placeholder-page";
+import RegisterForm from "../../components/auth/register-form";
 
 export default function RegisterPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Daftar"
-      title="Bergabung dengan RumaMap"
-      description="Pendaftaran akun belum tersedia pada demo frontend ini."
-    />
-  );
+  return <RegisterForm />;
 }
