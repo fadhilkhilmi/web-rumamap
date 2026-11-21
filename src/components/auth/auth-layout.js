@@ -53,7 +53,7 @@ export default function AuthLayout({ children, page }) {
           {children}
         </div>
         <p className="mx-auto mt-6 w-full max-w-[440px] text-center text-xs leading-5 text-slate-500">
-          Dengan melanjutkan, Anda menggunakan demo frontend RumaMap.
+          Akun dikelola oleh Supabase. Data properti di RumaMap masih berupa demonstrasi.
         </p>
       </section>
     </main>

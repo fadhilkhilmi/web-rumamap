@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthLayout from "./auth-layout";
+import { dashboardPathForRole } from "../../lib/auth/validation";
 import {
   AuthButton,
   AuthErrorSummary,
@@ -67,20 +69,24 @@ function validate(values) {
 }
 
 export default function RegisterForm() {
+  const router = useRouter();
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
+  const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
   function updateValue(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
+    setAuthError("");
     setNotice("");
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setNotice("");
+    setAuthError("");
     const nextErrors = validate(values);
     setErrors(nextErrors);
     const firstInvalidField = Object.keys(nextErrors)[0];
@@ -93,11 +99,47 @@ export default function RegisterForm() {
     }
 
     setLoading(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 300));
-    setLoading(false);
-    setNotice(
-      "Validasi formulir berhasil. Layanan pendaftaran belum terhubung; akun belum dibuat.",
-    );
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          email: values.email,
+          phone: values.phone,
+          password: values.password,
+          role: values.role,
+          termsAccepted: values.termsAccepted,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setErrors(result.errors ?? {});
+        throw new Error(result.error ?? "Pendaftaran belum berhasil.");
+      }
+
+      if (result.requiresEmailConfirmation) {
+        setNotice(
+          "Akun berhasil dibuat. Silakan cek email untuk mengonfirmasi alamat email sebelum masuk.",
+        );
+      } else {
+        const destination = dashboardPathForRole(result.role);
+        if (!destination) {
+          throw new Error("Peran akun tidak valid. Hubungi dukungan RumaMap.");
+        }
+        router.replace(destination);
+        router.refresh();
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat membuat akun. Silakan coba lagi.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -122,9 +164,10 @@ export default function RegisterForm() {
 
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         <AuthErrorSummary>
-          {Object.keys(errors).length
-            ? "Periksa kembali data yang ditandai."
-            : ""}
+          {authError ||
+            (Object.keys(errors).length
+              ? "Periksa kembali data yang ditandai."
+              : "")}
         </AuthErrorSummary>
         <AuthInput
           id="name"

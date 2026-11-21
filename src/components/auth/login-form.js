@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthLayout from "./auth-layout";
+import { dashboardPathForRole } from "../../lib/auth/validation";
 import {
   AuthButton,
   AuthErrorSummary,
@@ -13,15 +15,18 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function LoginForm() {
+export default function LoginForm({ initialNotice = "" }) {
+  const router = useRouter();
   const [values, setValues] = useState({ email: "", password: "", remember: false });
   const [errors, setErrors] = useState({});
-  const [notice, setNotice] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
   const [loading, setLoading] = useState(false);
 
   function updateValue(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
+    setAuthError("");
     setNotice("");
   }
 
@@ -41,6 +46,7 @@ export default function LoginForm() {
   async function handleSubmit(event) {
     event.preventDefault();
     setNotice("");
+    setAuthError("");
     const nextErrors = validate();
     setErrors(nextErrors);
     const firstInvalidField = Object.keys(nextErrors)[0];
@@ -51,11 +57,38 @@ export default function LoginForm() {
     }
 
     setLoading(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 300));
-    setLoading(false);
-    setNotice(
-      "Validasi formulir berhasil. Layanan autentikasi belum terhubung; Anda belum masuk.",
-    );
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: values.email.trim(),
+          password: values.password,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setErrors(result.errors ?? {});
+        throw new Error(result.error ?? "Email atau password salah.");
+      }
+
+      const destination = dashboardPathForRole(result.role);
+      if (!destination) {
+        throw new Error("Peran akun tidak valid. Hubungi dukungan RumaMap.");
+      }
+
+      router.replace(destination);
+      router.refresh();
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat masuk. Silakan coba lagi.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -80,9 +113,10 @@ export default function LoginForm() {
 
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
         <AuthErrorSummary>
-          {Object.keys(errors).length
-            ? "Periksa kembali data yang ditandai."
-            : ""}
+          {authError ||
+            (Object.keys(errors).length
+              ? "Periksa kembali data yang ditandai."
+              : "")}
         </AuthErrorSummary>
         <AuthInput
           id="email"
@@ -120,11 +154,7 @@ export default function LoginForm() {
           <button
             className="text-sm font-semibold text-[#28634d] underline-offset-4 hover:underline"
             type="button"
-            onClick={() =>
-              setNotice(
-                "Reset password belum tersedia karena layanan autentikasi belum terhubung.",
-              )
-            }
+            onClick={() => setNotice("Fitur reset password belum tersedia.")}
           >
             Lupa Password?
           </button>
@@ -135,6 +165,97 @@ export default function LoginForm() {
           Masuk
         </AuthButton>
       </form>
+
+      <section
+        aria-labelledby="role-access-heading"
+        className="mt-7 rounded-2xl border border-[#dce9e2] bg-white p-4 sm:p-5"
+      >
+        <div className="mb-3">
+          <h2
+            id="role-access-heading"
+            className="text-sm font-semibold text-[#153D35]"
+          >
+            Panduan Akses Berdasarkan Role
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Pilih jalur akses sesuai peran akun RumaMap Anda.
+          </p>
+        </div>
+
+        <div className="space-y-2.5">
+          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
+                ADMIN
+              </h3>
+              <Link
+                href="/dashboard/admin"
+                className="text-xs font-semibold text-[#28634d] underline-offset-4 hover:underline"
+              >
+                /dashboard/admin
+              </Link>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-slate-600">
+              Akun disediakan oleh pengelola sistem. Masuk menggunakan email
+              dan password admin.
+            </p>
+          </article>
+
+          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
+            <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
+              BUYER
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-slate-600">
+              Masuk melalui{" "}
+              <Link
+                href="/login"
+                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
+              >
+                /login
+              </Link>
+              , daftar melalui{" "}
+              <Link
+                href="/register"
+                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
+              >
+                /register
+              </Link>
+              , lalu diarahkan ke{" "}
+              <span className="font-medium text-[#334155]">
+                /dashboard/buyer
+              </span>
+              .
+            </p>
+          </article>
+
+          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
+            <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
+              SELLER
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-slate-600">
+              Masuk melalui{" "}
+              <Link
+                href="/login"
+                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
+              >
+                /login
+              </Link>
+              , daftar melalui{" "}
+              <Link
+                href="/register"
+                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
+              >
+                /register
+              </Link>
+              , lalu diarahkan ke{" "}
+              <span className="font-medium text-[#334155]">
+                /dashboard/seller
+              </span>
+              .
+            </p>
+          </article>
+        </div>
+      </section>
 
       <p className="mt-7 text-center text-sm text-slate-600">
         Belum memiliki akun?{" "}

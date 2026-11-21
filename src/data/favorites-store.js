@@ -1,10 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { INITIAL_FAVORITES } from "./favorites";
 
 const STORAGE_KEY = "rumamap-favorites";
 const CHANGE_EVENT = "rumamap-favorites-change";
-const INITIAL_FAVORITES = ["taman-senja", "taman-mentari"];
 const INITIAL_SNAPSHOT = JSON.stringify(INITIAL_FAVORITES);
 
 function subscribe(listener) {
