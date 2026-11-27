@@ -15,9 +15,34 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const DEMO_ACCOUNTS = [
+  {
+    label: "Admin",
+    email: "dimas.pratama@demo.test",
+    password: "dimas.admin1",
+    badge: "bg-purple-100 text-purple-700",
+  },
+  {
+    label: "Buyer",
+    email: "nadia.putri@demo.test",
+    password: "nadia.buyer1",
+    badge: "bg-amber-100 text-amber-700",
+  },
+  {
+    label: "Seller",
+    email: "arif.setiawan@demo.test",
+    password: "arif.seller1",
+    badge: "bg-sky-100 text-sky-700",
+  },
+];
+
 export default function LoginForm({ initialNotice = "" }) {
   const router = useRouter();
-  const [values, setValues] = useState({ email: "", password: "", remember: false });
+  const [values, setValues] = useState({
+    email: "",
+    password: "",
+    remember: false,
+  });
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState(initialNotice);
@@ -147,7 +172,9 @@ export default function LoginForm({ initialNotice = "" }) {
               type="checkbox"
               name="remember"
               checked={values.remember}
-              onChange={(event) => updateValue("remember", event.target.checked)}
+              onChange={(event) =>
+                updateValue("remember", event.target.checked)
+              }
             />
             Ingat Saya
           </label>
@@ -168,93 +195,70 @@ export default function LoginForm({ initialNotice = "" }) {
 
       <section
         aria-labelledby="role-access-heading"
-        className="mt-7 rounded-2xl border border-[#dce9e2] bg-white p-4 sm:p-5"
+        className="mt-7 overflow-hidden rounded-2xl border border-[#dce9e2] bg-[#244b3b] p-4 sm:p-5"
       >
         <div className="mb-3">
           <h2
             id="role-access-heading"
-            className="text-sm font-semibold text-[#153D35]"
+            className="text-sm font-semibold text-white"
           >
-            Panduan Akses Berdasarkan Role
+            ● Akun Demo untuk Presentasi
           </h2>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            Pilih jalur akses sesuai peran akun RumaMap Anda.
-          </p>
         </div>
 
         <div className="space-y-2.5">
-          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
-                ADMIN
-              </h3>
-              <Link
-                href="/dashboard/admin"
-                className="text-xs font-semibold text-[#28634d] underline-offset-4 hover:underline"
-              >
-                /dashboard/admin
-              </Link>
-            </div>
-            <p className="mt-1 text-xs leading-5 text-slate-600">
-              Akun disediakan oleh pengelola sistem. Masuk menggunakan email
-              dan password admin.
-            </p>
-          </article>
+          {DEMO_ACCOUNTS.map((account) => (
+            <article
+              key={account.label}
+              className="rounded-xl bg-[#f5f7f5] p-3"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-bold ${account.badge}`}
+                >
+                  {account.label}
+                </span>
 
-          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
-            <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
-              BUYER
-            </h3>
-            <p className="mt-1 text-xs leading-5 text-slate-600">
-              Masuk melalui{" "}
-              <Link
-                href="/login"
-                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
-              >
-                /login
-              </Link>
-              , daftar melalui{" "}
-              <Link
-                href="/register"
-                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
-              >
-                /register
-              </Link>
-              , lalu diarahkan ke{" "}
-              <span className="font-medium text-[#334155]">
-                /dashboard/buyer
-              </span>
-              .
-            </p>
-          </article>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValues((current) => ({
+                      ...current,
+                      email: account.email,
+                      password: account.password,
+                    }));
+                    setErrors({});
+                    setAuthError("");
+                    setNotice("");
+                  }}
+                  className="rounded-lg bg-[#eaf2ed] px-3 py-1.5 text-xs font-semibold text-[#28634d] hover:bg-[#dce9e2]"
+                >
+                  Isi Otomatis ↓
+                </button>
+              </div>
 
-          <article className="rounded-xl bg-[#F5F8F6] px-3.5 py-3">
-            <h3 className="text-xs font-bold tracking-wide text-[#153D35]">
-              SELLER
-            </h3>
-            <p className="mt-1 text-xs leading-5 text-slate-600">
-              Masuk melalui{" "}
-              <Link
-                href="/login"
-                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
-              >
-                /login
-              </Link>
-              , daftar melalui{" "}
-              <Link
-                href="/register"
-                className="font-semibold text-[#28634d] underline-offset-4 hover:underline"
-              >
-                /register
-              </Link>
-              , lalu diarahkan ke{" "}
-              <span className="font-medium text-[#334155]">
-                /dashboard/seller
-              </span>
-              .
-            </p>
-          </article>
+              <div className="space-y-1 text-xs">
+                <div className="flex gap-3">
+                  <span className="w-14 text-slate-400">Email</span>
+                  <span className="font-mono text-slate-700">
+                    {account.email}
+                  </span>
+                </div>
+
+                <div className="flex gap-3">
+                  <span className="w-14 text-slate-400">Password</span>
+                  <span className="font-mono text-slate-700">
+                    {account.password}
+                  </span>
+                </div>
+              </div>
+            </article>
+          ))}
         </div>
+
+        <p className="mt-3 text-center text-[10px] text-white/60">
+          Klik Isi Otomatis untuk mengisi form login
+        </p>
       </section>
 
       <p className="mt-7 text-center text-sm text-slate-600">
