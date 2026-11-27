@@ -109,9 +109,95 @@ function FavoriteGrid({ properties, onRemove }) {
   );
 }
 
+function PropertyCatalog({ properties, favoriteIds }) {
+  if (!properties.length) {
+    return (
+      <EmptyState
+        title="Belum ada properti tersedia"
+        description="Properti yang sudah diverifikasi Admin akan muncul di sini."
+        icon="building-2"
+      />
+    );
+  }
+
+  return (
+    <div className="buyer-favorite-grid">
+      {properties.map((property) => {
+        const isFavorite = favoriteIds.includes(property.id);
+
+        return (
+          <article className="buyer-favorite-card" key={property.id}>
+            <div className="buyer-favorite-image">
+              <Image
+                src={property.image || "/images/rumah-utama.jpg"}
+                alt={property.imageAlt || property.name}
+                fill
+                sizes="320px"
+              />
+
+              <span className="favorite-status">
+                <StatusBadge>
+                  {AVAILABILITY_STATUSES[property.availabilityStatus] ||
+                    property.availabilityStatus}
+                </StatusBadge>
+              </span>
+            </div>
+
+            <div className="buyer-favorite-body">
+              <h3>{property.name}</h3>
+
+              <p className="buyer-favorite-location">
+                <Icon name="map-pin" size={14} />
+                {property.location}
+              </p>
+
+              <strong>{formatPrice(property.price)}</strong>
+
+              <div className="buyer-property-meta">
+                <span>
+                  <Icon name="bed" size={14} />
+                  {property.bedrooms} kamar tidur
+                </span>
+
+                <span>
+                  <Icon name="ruler" size={14} />
+                  {property.landArea} m²
+                </span>
+              </div>
+
+              <Link
+                className="dashboard-button dashboard-button-secondary"
+                href={`/properties/${property.id}`}
+              >
+                Lihat detail
+              </Link>
+
+              <button
+                className="dashboard-button dashboard-button-secondary"
+                type="button"
+                onClick={() => toggleFavoriteProperty(property.id)}
+              >
+                <Icon name="heart" size={15} filled={isFavorite} />
+                {isFavorite ? "Hapus dari favorit" : "Simpan ke favorit"}
+              </button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function BuyerDashboard({ activeSection }) {
   const data = useDemoData();
   const favoriteIds = useFavoritePropertyIds();
+  const approvedProperties = useMemo(
+    () =>
+      data.properties.filter(
+        (property) => property.verificationStatus === "APPROVED",
+      ),
+    [data.properties],
+  );
   const buyerId = dashboardRoles.buyer.userId;
   const favorites = useMemo(
     () =>
@@ -143,10 +229,32 @@ export default function BuyerDashboard({ activeSection }) {
   ).length;
 
   const stats = [
-    { label: "Total favorit", value: favorites.length, icon: "heart", accent: "green" },
-    { label: "Total pengajuan", value: buyerSubmissions.length, icon: "file-text", accent: "blue" },
-    { label: "Menunggu respons", value: pendingCount, icon: "clock", trend: "neutral", accent: "amber" },
-    { label: "Kunjungan belum selesai", value: visitCount, icon: "calendar-days", trend: "neutral", accent: "purple" },
+    {
+      label: "Total favorit",
+      value: favorites.length,
+      icon: "heart",
+      accent: "green",
+    },
+    {
+      label: "Total pengajuan",
+      value: buyerSubmissions.length,
+      icon: "file-text",
+      accent: "blue",
+    },
+    {
+      label: "Menunggu respons",
+      value: pendingCount,
+      icon: "clock",
+      trend: "neutral",
+      accent: "amber",
+    },
+    {
+      label: "Kunjungan belum selesai",
+      value: visitCount,
+      icon: "calendar-days",
+      trend: "neutral",
+      accent: "purple",
+    },
   ];
 
   if (activeSection === "logout") {
@@ -180,7 +288,11 @@ export default function BuyerDashboard({ activeSection }) {
             </label>
             <label className="dashboard-field">
               Email
-              <input required type="email" defaultValue="nadia.putri@demo.test" />
+              <input
+                required
+                type="email"
+                defaultValue="nadia.putri@demo.test"
+              />
             </label>
             <label className="dashboard-field">
               Nomor telepon
@@ -191,11 +303,38 @@ export default function BuyerDashboard({ activeSection }) {
               <input defaultValue="Jakarta Selatan" />
             </label>
             <div className="dashboard-form-footer">
-              <button className="dashboard-button dashboard-button-primary" type="submit">
+              <button
+                className="dashboard-button dashboard-button-primary"
+                type="submit"
+              >
                 Simpan perubahan
               </button>
             </div>
           </form>
+        </Panel>
+      </>
+    );
+  }
+
+  if (activeSection === "properties") {
+    return (
+      <>
+        <PageHeading
+          eyebrow="Temukan hunian"
+          title="Jelajahi Properti"
+          description="Temukan berbagai pilihan properti yang telah diverifikasi oleh RumaMap."
+        />
+
+        <DemoNotice />
+
+        <Panel
+          title="Daftar Properti"
+          subtitle={`${approvedProperties.length} properti telah diverifikasi`}
+        >
+          <PropertyCatalog
+            properties={approvedProperties}
+            favoriteIds={favoriteIds}
+          />
         </Panel>
       </>
     );
@@ -230,8 +369,13 @@ export default function BuyerDashboard({ activeSection }) {
           <div className="buyer-notifications">
             {demoNotifications.map((notification, index) => (
               <article className="buyer-notification-row" key={notification.id}>
-                <span className={`activity-icon activity-icon-${index % 2 ? "blue" : "green"}`}>
-                  <Icon name={index === 0 ? "calendar-days" : "info"} size={17} />
+                <span
+                  className={`activity-icon activity-icon-${index % 2 ? "blue" : "green"}`}
+                >
+                  <Icon
+                    name={index === 0 ? "calendar-days" : "info"}
+                    size={17}
+                  />
                 </span>
                 <div>
                   <strong>{notification.title}</strong>
@@ -242,12 +386,18 @@ export default function BuyerDashboard({ activeSection }) {
             ))}
           </div>
         </Panel>
-        <DemoNotice>Notifikasi ini adalah data demonstrasi, bukan pemberitahuan aktual.</DemoNotice>
+        <DemoNotice>
+          Notifikasi ini adalah data demonstrasi, bukan pemberitahuan aktual.
+        </DemoNotice>
       </>
     );
   }
 
-  if (activeSection === "visits" || activeSection === "interest" || activeSection === "history") {
+  if (
+    activeSection === "visits" ||
+    activeSection === "interest" ||
+    activeSection === "history"
+  ) {
     const type =
       activeSection === "visits"
         ? "Kunjungan"
@@ -277,9 +427,9 @@ export default function BuyerDashboard({ activeSection }) {
           columns={getSubmissionColumns()}
           searchPlaceholder="Cari properti atau agen..."
           filterOptions={[
-              { value: "PENDING", label: "Menunggu", key: "statusCode" },
-              { value: "CONFIRMED", label: "Dikonfirmasi", key: "statusCode" },
-              { value: "COMPLETED", label: "Selesai", key: "statusCode" },
+            { value: "PENDING", label: "Menunggu", key: "statusCode" },
+            { value: "CONFIRMED", label: "Dikonfirmasi", key: "statusCode" },
+            { value: "COMPLETED", label: "Selesai", key: "statusCode" },
           ]}
           emptyTitle="Belum ada pengajuan"
         />
@@ -294,10 +444,20 @@ export default function BuyerDashboard({ activeSection }) {
         title="Selamat pagi, Nadia"
         description="Berikut kabar terbaru dari perjalanan hunian Anda."
         actions={
-          <a className="dashboard-button dashboard-button-primary" href="#buyer-favorites">
+          <button
+            className="dashboard-button dashboard-button-primary"
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dashboard:navigate", {
+                  detail: "properties",
+                }),
+              )
+            }
+          >
             <Icon name="search" size={16} />
             Jelajahi properti
-          </a>
+          </button>
         }
       />
       <DemoNotice />
@@ -310,7 +470,13 @@ export default function BuyerDashboard({ activeSection }) {
             <button
               className="dashboard-text-button"
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "favorites" }))}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("dashboard:navigate", {
+                    detail: "favorites",
+                  }),
+                )
+              }
             >
               Lihat semua <Icon name="arrow-up-right" size={15} />
             </button>
@@ -357,7 +523,11 @@ export default function BuyerDashboard({ activeSection }) {
             <button
               className="dashboard-text-button"
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "history" }))}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("dashboard:navigate", { detail: "history" }),
+                )
+              }
             >
               Riwayat <Icon name="arrow-up-right" size={15} />
             </button>
@@ -411,17 +581,21 @@ export default function BuyerDashboard({ activeSection }) {
             </p>
           </div>
           <StatusBadge>
-            {APPLICATION_STATUSES[
-              buyerSubmissions.find(
-                (submission) =>
-                  submission.type === "Kunjungan" &&
-                  submission.statusCode === "PENDING",
-              ).statusCode
-            ]}
+            {
+              APPLICATION_STATUSES[
+                buyerSubmissions.find(
+                  (submission) =>
+                    submission.type === "Kunjungan" &&
+                    submission.statusCode === "PENDING",
+                ).statusCode
+              ]
+            }
           </StatusBadge>
         </div>
       )}
-      <DemoNotice>Pengajuan dan informasi properti di dashboard ini bersifat demonstrasi.</DemoNotice>
+      <DemoNotice>
+        Pengajuan dan informasi properti di dashboard ini bersifat demonstrasi.
+      </DemoNotice>
     </>
   );
 }

@@ -9,6 +9,7 @@ export const dashboardRoles = {
     subtitle: "Berikut kabar terbaru dari perjalanan hunian Anda.",
     nav: [
       { id: "overview", label: "Ringkasan", icon: "layout-dashboard" },
+      { id: "properties", label: "Jelajahi Properti", icon: "search" },
       { id: "favorites", label: "Properti Favorit", icon: "heart" },
       { id: "visits", label: "Pengajuan Kunjungan", icon: "calendar-days" },
       { id: "interest", label: "Minat Beli", icon: "hand-coins" },
@@ -69,7 +70,8 @@ export const demoNotifications = [
   {
     id: "NTF-002",
     title: "Data demonstrasi",
-    description: "Informasi akun dan properti pada halaman ini merupakan data contoh.",
+    description:
+      "Informasi akun dan properti pada halaman ini merupakan data contoh.",
     time: "Hari ini",
   },
 ];
