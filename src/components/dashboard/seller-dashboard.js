@@ -444,6 +444,31 @@ function FollowupAction({ row, onSave, iconOnly = false }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
 
+  const statusOptions =
+    row.statusCode === "PENDING"
+      ? [
+          { value: "CONFIRMED", label: "Dikonfirmasi" },
+          { value: "CANCELLED", label: "Dibatalkan" },
+        ]
+      : row.statusCode === "CONFIRMED"
+        ? [
+            { value: "COMPLETED", label: "Selesai" },
+            { value: "CANCELLED", label: "Dibatalkan" },
+          ]
+        : [];
+
+  const [nextStatus, setNextStatus] = useState(statusOptions[0]?.value || "");
+
+  if (statusOptions.length === 0) {
+    return <StatusBadge>{row.status}</StatusBadge>;
+  }
+
+  function openFollowup() {
+    setNextStatus(row.statusCode === "PENDING" ? "CONFIRMED" : "COMPLETED");
+    setNote("");
+    setOpen(true);
+  }
+
   return (
     <>
       <button
@@ -452,35 +477,55 @@ function FollowupAction({ row, onSave, iconOnly = false }) {
         aria-label={
           iconOnly ? `Tindak lanjuti pengajuan dari ${row.buyer}` : undefined
         }
-        onClick={() => setOpen(true)}
+        onClick={openFollowup}
       >
         {iconOnly ? <Icon name="message-square" size={15} /> : "Tindak lanjuti"}
       </button>
+
       <ConfirmModal
         open={open}
-        title="Tindak lanjuti pengajuan"
+        title="Tindak Lanjuti Pengajuan"
         description={`${row.buyer} · ${row.property}`}
-        confirmLabel="Simpan tindak lanjut demo"
+        confirmLabel="Simpan tindak lanjut"
         cancelLabel="Batal"
         tone="success"
-        confirmDisabled={note.trim().length < 5}
+        confirmDisabled={!nextStatus || note.trim().length < 5}
         onCancel={() => {
           setOpen(false);
           setNote("");
         }}
         onConfirm={() => {
-          onSave(row, note.trim());
+          onSave(row, nextStatus, note.trim());
           setOpen(false);
           setNote("");
         }}
       >
+        <div className="dashboard-field modal-field">
+          <label>Status pengajuan</label>
+          <input value={row.status} readOnly />
+        </div>
+
+        <label className="dashboard-field modal-field">
+          Ubah status menjadi
+          <select
+            value={nextStatus}
+            onChange={(event) => setNextStatus(event.target.value)}
+          >
+            {statusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <label className="dashboard-field modal-field">
           Catatan tindak lanjut <span>*</span>
           <textarea
             required
             minLength={5}
-            rows="4"
-            placeholder="Contoh: Jadwal kunjungan telah dikonfirmasi."
+            rows={3}
+            placeholder="Contoh: Jadwal kunjungan telah dikonfirmasi kepada calon pembeli."
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
@@ -784,20 +829,29 @@ export default function SellerDashboard({ activeSection }) {
     );
   }
 
-  function saveFollowup(followup, note) {
+  function saveFollowup(followup, nextStatus, note) {
     updateDemoData((current) => ({
       ...current,
       applications: current.applications.map((application) =>
         application.id === followup.id
           ? {
               ...application,
-              status: "CONFIRMED",
+              status: nextStatus,
               followupNote: note,
             }
           : application,
       ),
     }));
-    setNotice("Tindak lanjut disimpan pada data demonstrasi.");
+
+    const statusLabels = {
+      CONFIRMED: "Dikonfirmasi",
+      COMPLETED: "Selesai",
+      CANCELLED: "Dibatalkan",
+    };
+
+    setNotice(
+      `Pengajuan berhasil diperbarui menjadi ${statusLabels[nextStatus]}.`,
+    );
   }
 
   if (activeSection === "logout") {
