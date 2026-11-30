@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Icon from "../icon";
 import { useDemoData, updateDemoData } from "../../data/demo-store";
@@ -24,6 +24,16 @@ import {
 } from "./dashboard-primitives";
 import StatusBadge from "./status-badge";
 import LogoutPanel from "./logout-panel";
+import dynamic from "next/dynamic";
+
+const LocationPicker = dynamic(() => import("../maps/location-picker-client"), {
+  ssr: false,
+  loading: () => (
+    <div style={{ padding: "30px", textAlign: "center" }}>
+      Memuat peta lokasi...
+    </div>
+  ),
+});
 
 const formatPrice = (value) =>
   new Intl.NumberFormat("id-ID", {
@@ -34,21 +44,32 @@ const formatPrice = (value) =>
 
 function PropertyForm({ initialValue, onSubmit, onCancel }) {
   const [values, setValues] = useState({
-      name: "",
-      type: "Rumah",
-      price: "",
-      location: "",
-      address: "",
-      landArea: "",
-      buildingArea: "",
-      bedrooms: "",
-      bathrooms: "",
-      latitude: "",
-      longitude: "",
-      description: "",
-      ...initialValue,
-    });
+    name: "",
+    type: "Rumah",
+    price: "",
+    location: "",
+    address: "",
+    landArea: "",
+    buildingArea: "",
+    bedrooms: "",
+    bathrooms: "",
+    latitude: "",
+    longitude: "",
+    description: "",
+    ...initialValue,
+  });
   const [imageName, setImageName] = useState("");
+
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const imageInputRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      imagePreviews.forEach((preview) => {
+        URL.revokeObjectURL(preview.url);
+      });
+    };
+  }, [imagePreviews]);
 
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -177,25 +198,138 @@ function PropertyForm({ initialValue, onSubmit, onCancel }) {
           <p>Tambahkan aset demo dan titik koordinat properti.</p>
         </div>
       </div>
-      <label className="dashboard-upload-zone">
+
+      <label
+        className="dashboard-upload-zone"
+        style={{
+          minHeight: imagePreviews.length > 0 ? "220px" : "120px",
+          padding: "16px",
+          flexDirection: "column",
+          gap: "10px",
+        }}
+      >
         <input
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png"
           multiple
-          onChange={(event) =>
-            setImageName(
-              Array.from(event.target.files || [])
-                .map((file) => file.name)
-                .join(", "),
-            )
-          }
+          onChange={(event) => {
+            const files = Array.from(event.target.files || []);
+
+            setImageName(files.map((file) => file.name).join(", "));
+
+            setImagePreviews(
+              files.map((file) => ({
+                name: file.name,
+                url: URL.createObjectURL(file),
+              })),
+            );
+          }}
         />
-        <span className="upload-zone-icon">
-          <Icon name="image" size={21} />
-        </span>
-        <strong>{imageName || "Klik untuk memilih foto properti"}</strong>
-        <small>JPG atau PNG · pemilihan file hanya untuk tampilan demo</small>
+
+        {imagePreviews.length > 0 ? (
+          <>
+            <div
+              style={{
+                width: "100%",
+                display: "grid",
+                gridTemplateColumns:
+                  imagePreviews.length === 1
+                    ? "1fr"
+                    : "repeat(auto-fill, minmax(130px, 1fr))",
+                gap: "10px",
+              }}
+            >
+              {imagePreviews.map((preview, index) => (
+                <div key={`${preview.name}-${index}`}>
+                  <img
+                    src={preview.url}
+                    alt={preview.name}
+                    style={{
+                      width: "100%",
+                      height: "220px",
+                      objectFit: "contain",
+                      backgroundColor: "#f5f7f5",
+                      borderRadius: "8px",
+                      display: "block",
+                    }}
+                  />
+                  <p
+                    style={{
+                      marginTop: "6px",
+                      fontSize: "11px",
+                      textAlign: "center",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {preview.name}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <strong style={{ fontSize: "12px" }}>
+              Klik untuk mengganti atau menambah foto
+            </strong>
+          </>
+        ) : (
+          <>
+            <span className="upload-zone-icon">
+              <Icon name="image" size={21} />
+            </span>
+            <strong>Klik untuk memilih foto properti</strong>
+            <small>JPG atau PNG · Preview foto tersedia</small>
+          </>
+        )}
       </label>
+
+      {imagePreviews.length > 0 && (
+        <button
+          type="button"
+          className="dashboard-button dashboard-button-secondary"
+          style={{ marginTop: "10px" }}
+          onClick={() => {
+            setImagePreviews([]);
+            setImageName("");
+
+            if (imageInputRef.current) {
+              imageInputRef.current.value = "";
+            }
+          }}
+        >
+          <Icon name="trash-2" size={15} />
+          Hapus foto
+        </button>
+      )}
+
+      <div style={{ marginTop: "18px" }}>
+        <strong style={{ fontSize: "13px", color: "#153D35" }}>
+          Pilih Lokasi Properti melalui GIS
+        </strong>
+
+        <p
+          style={{
+            fontSize: "12px",
+            color: "#64748b",
+            marginTop: "5px",
+          }}
+        >
+          Klik pada peta untuk menentukan titik lokasi. Marker juga dapat
+          digeser sesuai posisi properti.
+        </p>
+
+        <LocationPicker
+          latitude={values.latitude}
+          longitude={values.longitude}
+          onChange={({ latitude, longitude }) => {
+            setValues((current) => ({
+              ...current,
+              latitude,
+              longitude,
+            }));
+          }}
+        />
+      </div>
+
       <div className="dashboard-form-grid form-grid-coordinates">
         <label className="dashboard-field">
           Latitude
@@ -248,7 +382,10 @@ function PropertyForm({ initialValue, onSubmit, onCancel }) {
             Batal
           </button>
         )}
-        <button className="dashboard-button dashboard-button-primary" type="submit">
+        <button
+          className="dashboard-button dashboard-button-primary"
+          type="submit"
+        >
           <Icon name="check" size={16} />
           {initialValue ? "Simpan perubahan demo" : "Simpan listing demo"}
         </button>
@@ -295,9 +432,7 @@ function InquiryTable({ rows, onFollowup, pageSize = 5 }) {
           key: "action",
           label: "Aksi",
           sortable: false,
-          render: (row) => (
-            <FollowupAction row={row} onSave={onFollowup} />
-          ),
+          render: (row) => <FollowupAction row={row} onSave={onFollowup} />,
         },
       ]}
       emptyTitle="Belum ada pengajuan masuk"
@@ -314,14 +449,12 @@ function FollowupAction({ row, onSave, iconOnly = false }) {
       <button
         className={iconOnly ? "dashboard-icon-button" : "table-action-link"}
         type="button"
-        aria-label={iconOnly ? `Tindak lanjuti pengajuan dari ${row.buyer}` : undefined}
+        aria-label={
+          iconOnly ? `Tindak lanjuti pengajuan dari ${row.buyer}` : undefined
+        }
         onClick={() => setOpen(true)}
       >
-        {iconOnly ? (
-          <Icon name="message-square" size={15} />
-        ) : (
-          "Tindak lanjuti"
-        )}
+        {iconOnly ? <Icon name="message-square" size={15} /> : "Tindak lanjuti"}
       </button>
       <ConfirmModal
         open={open}
@@ -359,11 +492,43 @@ function FollowupAction({ row, onSave, iconOnly = false }) {
 
 function Overview({ properties, inquiries, onEdit, onFollowup }) {
   const stats = [
-    { label: "Total properti", value: properties.length, icon: "building-2", accent: "green" },
-    { label: "Properti tersedia", value: properties.filter((item) => item.availabilityStatus === "AVAILABLE").length, icon: "home", accent: "blue" },
-    { label: "Properti dipesan", value: properties.filter((item) => item.availabilityStatus === "RESERVED").length, icon: "clock", accent: "amber" },
-    { label: "Properti terjual", value: properties.filter((item) => item.availabilityStatus === "SOLD").length, icon: "circle-check", trend: "neutral", accent: "purple" },
-    { label: "Menunggu verifikasi", value: properties.filter((item) => item.verificationStatus === "PENDING").length, icon: "shield", trend: "neutral", accent: "rose" },
+    {
+      label: "Total properti",
+      value: properties.length,
+      icon: "building-2",
+      accent: "green",
+    },
+    {
+      label: "Properti tersedia",
+      value: properties.filter(
+        (item) => item.availabilityStatus === "AVAILABLE",
+      ).length,
+      icon: "home",
+      accent: "blue",
+    },
+    {
+      label: "Properti dipesan",
+      value: properties.filter((item) => item.availabilityStatus === "RESERVED")
+        .length,
+      icon: "clock",
+      accent: "amber",
+    },
+    {
+      label: "Properti terjual",
+      value: properties.filter((item) => item.availabilityStatus === "SOLD")
+        .length,
+      icon: "circle-check",
+      trend: "neutral",
+      accent: "purple",
+    },
+    {
+      label: "Menunggu verifikasi",
+      value: properties.filter((item) => item.verificationStatus === "PENDING")
+        .length,
+      icon: "shield",
+      trend: "neutral",
+      accent: "rose",
+    },
   ];
 
   return (
@@ -376,7 +541,13 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
           <button
             className="dashboard-button dashboard-button-primary"
             type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "add-property" }))}
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dashboard:navigate", {
+                  detail: "add-property",
+                }),
+              )
+            }
           >
             <Icon name="plus" size={16} /> Tambah properti
           </button>
@@ -394,7 +565,8 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
               .length,
             properties.filter((item) => item.availabilityStatus === "RESERVED")
               .length,
-            properties.filter((item) => item.availabilityStatus === "SOLD").length,
+            properties.filter((item) => item.availabilityStatus === "SOLD")
+              .length,
           ]}
           total={properties.length}
         />
@@ -405,10 +577,33 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
         >
           <div className="status-distribution">
             {[
-              ["Tersedia", properties.filter((item) => item.availabilityStatus === "AVAILABLE").length, "green"],
-              ["Dipesan", properties.filter((item) => item.availabilityStatus === "RESERVED").length, "blue"],
-              ["Terjual", properties.filter((item) => item.availabilityStatus === "SOLD").length, "neutral"],
-              ["Menunggu verifikasi", properties.filter((item) => item.verificationStatus === "PENDING").length, "amber"],
+              [
+                "Tersedia",
+                properties.filter(
+                  (item) => item.availabilityStatus === "AVAILABLE",
+                ).length,
+                "green",
+              ],
+              [
+                "Dipesan",
+                properties.filter(
+                  (item) => item.availabilityStatus === "RESERVED",
+                ).length,
+                "blue",
+              ],
+              [
+                "Terjual",
+                properties.filter((item) => item.availabilityStatus === "SOLD")
+                  .length,
+                "neutral",
+              ],
+              [
+                "Menunggu verifikasi",
+                properties.filter(
+                  (item) => item.verificationStatus === "PENDING",
+                ).length,
+                "amber",
+              ],
             ].map(([label, count, tone]) => (
               <div className="distribution-row" key={label}>
                 <span className={`distribution-dot dot-${tone}`} />
@@ -420,7 +615,9 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
               </div>
             ))}
           </div>
-          <p className="chart-demo-caption">Ringkasan dari listing demonstrasi Anda</p>
+          <p className="chart-demo-caption">
+            Ringkasan dari listing demonstrasi Anda
+          </p>
         </Panel>
       </div>
       <div className="dashboard-content-grid seller-lower-grid">
@@ -431,7 +628,13 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
             <button
               className="dashboard-text-button"
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "properties" }))}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("dashboard:navigate", {
+                    detail: "properties",
+                  }),
+                )
+              }
             >
               Kelola semua <Icon name="arrow-up-right" size={15} />
             </button>
@@ -473,7 +676,13 @@ function Overview({ properties, inquiries, onEdit, onFollowup }) {
             <button
               className="dashboard-text-button"
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "inquiries" }))}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("dashboard:navigate", {
+                    detail: "inquiries",
+                  }),
+                )
+              }
             >
               Lihat semua <Icon name="arrow-up-right" size={15} />
             </button>
@@ -512,10 +721,8 @@ export default function SellerDashboard({ activeSection }) {
         .filter((property) => property.sellerId === sellerId)
         .map((property) => ({
           ...property,
-          availabilityLabel:
-            AVAILABILITY_STATUSES[property.availabilityStatus],
-          verificationLabel:
-            VERIFICATION_STATUSES[property.verificationStatus],
+          availabilityLabel: AVAILABILITY_STATUSES[property.availabilityStatus],
+          verificationLabel: VERIFICATION_STATUSES[property.verificationStatus],
         })),
     [data.properties, sellerId],
   );
@@ -537,7 +744,8 @@ export default function SellerDashboard({ activeSection }) {
       ...editing,
       ...values,
       id: editing?.id || `demo-${Date.now()}`,
-      listingCode: editing?.listingCode || `RM-${Date.now().toString().slice(-5)}`,
+      listingCode:
+        editing?.listingCode || `RM-${Date.now().toString().slice(-5)}`,
       sellerId,
       name: values.name.trim(),
       price: Number(values.price),
@@ -571,7 +779,9 @@ export default function SellerDashboard({ activeSection }) {
         ? "Perubahan listing disimpan di sesi demo."
         : "Listing demo baru ditambahkan dan berstatus menunggu verifikasi.",
     );
-    window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "properties" }));
+    window.dispatchEvent(
+      new CustomEvent("dashboard:navigate", { detail: "properties" }),
+    );
   }
 
   function saveFollowup(followup, note) {
@@ -603,10 +813,11 @@ export default function SellerDashboard({ activeSection }) {
           description="Lengkapi informasi properti untuk membuat listing demonstrasi."
         />
         <DemoNotice />
-        <Panel title="Informasi listing" subtitle="Tanda * menunjukkan isian wajib">
-          <PropertyForm
-            onSubmit={(values) => saveProperty(values)}
-          />
+        <Panel
+          title="Informasi listing"
+          subtitle="Tanda * menunjukkan isian wajib"
+        >
+          <PropertyForm onSubmit={(values) => saveProperty(values)} />
         </Panel>
       </>
     );
@@ -623,23 +834,45 @@ export default function SellerDashboard({ activeSection }) {
             <button
               className="dashboard-button dashboard-button-primary"
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "add-property" }))}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("dashboard:navigate", {
+                    detail: "add-property",
+                  }),
+                )
+              }
             >
               <Icon name="plus" size={16} /> Tambah properti
             </button>
           }
         />
-        {notice && <div className="dashboard-inline-success" role="status">{notice}</div>}
+        {notice && (
+          <div className="dashboard-inline-success" role="status">
+            {notice}
+          </div>
+        )}
         <DemoNotice />
         <DataTable
           rows={properties}
           searchPlaceholder="Cari nama, lokasi, atau ID listing..."
           filterOptions={[
-            { value: "AVAILABLE", label: "Tersedia", key: "availabilityStatus" },
+            {
+              value: "AVAILABLE",
+              label: "Tersedia",
+              key: "availabilityStatus",
+            },
             { value: "RESERVED", label: "Dipesan", key: "availabilityStatus" },
             { value: "SOLD", label: "Terjual", key: "availabilityStatus" },
-            { value: "PENDING", label: "Menunggu verifikasi", key: "verificationStatus" },
-            { value: "APPROVED", label: "Disetujui", key: "verificationStatus" },
+            {
+              value: "PENDING",
+              label: "Menunggu verifikasi",
+              key: "verificationStatus",
+            },
+            {
+              value: "APPROVED",
+              label: "Disetujui",
+              key: "verificationStatus",
+            },
             { value: "REJECTED", label: "Ditolak", key: "verificationStatus" },
           ]}
           columns={[
@@ -676,7 +909,9 @@ export default function SellerDashboard({ activeSection }) {
             {
               key: "verificationStatus",
               label: "Verifikasi",
-              render: (row) => <StatusBadge>{row.verificationLabel}</StatusBadge>,
+              render: (row) => (
+                <StatusBadge>{row.verificationLabel}</StatusBadge>
+              ),
             },
             {
               key: "action",
@@ -689,7 +924,11 @@ export default function SellerDashboard({ activeSection }) {
                   aria-label={`Edit ${row.name}`}
                   onClick={() => {
                     setEditing(row);
-                    window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "edit-property" }));
+                    window.dispatchEvent(
+                      new CustomEvent("dashboard:navigate", {
+                        detail: "edit-property",
+                      }),
+                    );
                   }}
                 >
                   <Icon name="pencil" size={16} />
@@ -711,13 +950,18 @@ export default function SellerDashboard({ activeSection }) {
           title="Edit Properti"
           description={`Perbarui informasi contoh ${editing?.name || "properti"}.`}
         />
-        <Panel title="Informasi listing" subtitle="Perubahan disimpan untuk sesi demonstrasi">
+        <Panel
+          title="Informasi listing"
+          subtitle="Perubahan disimpan untuk sesi demonstrasi"
+        >
           <PropertyForm
             initialValue={editing}
             onSubmit={(values) => saveProperty(values)}
             onCancel={() => {
               setEditing(null);
-              window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "properties" }));
+              window.dispatchEvent(
+                new CustomEvent("dashboard:navigate", { detail: "properties" }),
+              );
             }}
           />
         </Panel>
@@ -734,10 +978,16 @@ export default function SellerDashboard({ activeSection }) {
       <>
         <PageHeading
           eyebrow="Aktivitas pembeli"
-          title={activeSection === "followup" ? "Tindak Lanjut" : "Pengajuan Masuk"}
+          title={
+            activeSection === "followup" ? "Tindak Lanjut" : "Pengajuan Masuk"
+          }
           description="Pantau dan tindak lanjuti pengajuan pembeli demonstrasi."
         />
-        {notice && <div className="dashboard-inline-success" role="status">{notice}</div>}
+        {notice && (
+          <div className="dashboard-inline-success" role="status">
+            {notice}
+          </div>
+        )}
         <DemoNotice />
         <InquiryTable rows={rows} onFollowup={saveFollowup} />
       </>
@@ -748,7 +998,9 @@ export default function SellerDashboard({ activeSection }) {
     return (
       <>
         <PageHeading
-          eyebrow={activeSection === "profile" ? "Akun saya" : "Informasi terbaru"}
+          eyebrow={
+            activeSection === "profile" ? "Akun saya" : "Informasi terbaru"
+          }
           title={activeSection === "profile" ? "Profil" : "Notifikasi"}
           description={
             activeSection === "profile"
@@ -756,7 +1008,13 @@ export default function SellerDashboard({ activeSection }) {
               : "Pembaruan aktivitas listing dan calon pembeli."
           }
         />
-        <Panel title={activeSection === "profile" ? "Arif Setiawan" : "Pemberitahuan terbaru"}>
+        <Panel
+          title={
+            activeSection === "profile"
+              ? "Arif Setiawan"
+              : "Pemberitahuan terbaru"
+          }
+        >
           {activeSection === "profile" ? (
             <div className="profile-summary">
               <InitialAvatar initials="AS" />
@@ -771,7 +1029,9 @@ export default function SellerDashboard({ activeSection }) {
               {inquiries.slice(0, 3).map((item) => (
                 <div className="dashboard-inline-list-row" key={item.id}>
                   <Icon name="message-square" size={17} />
-                  <span>{item.buyer} mengirim pengajuan untuk {item.property}.</span>
+                  <span>
+                    {item.buyer} mengirim pengajuan untuk {item.property}.
+                  </span>
                   <StatusBadge>{item.status}</StatusBadge>
                 </div>
               ))}
@@ -789,11 +1049,17 @@ export default function SellerDashboard({ activeSection }) {
         inquiries={inquiries}
         onEdit={(property) => {
           setEditing(property);
-          window.dispatchEvent(new CustomEvent("dashboard:navigate", { detail: "edit-property" }));
+          window.dispatchEvent(
+            new CustomEvent("dashboard:navigate", { detail: "edit-property" }),
+          );
         }}
         onFollowup={saveFollowup}
       />
-      {notice && <div className="dashboard-inline-success" role="status">{notice}</div>}
+      {notice && (
+        <div className="dashboard-inline-success" role="status">
+          {notice}
+        </div>
+      )}
       <DemoNotice />
     </>
   );
